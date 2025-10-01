@@ -1,0 +1,28 @@
+# values.yaml.template
+# Copy this to values.yaml and replace with your actual values
+additionalEnvVars:
+- name: AZURE_API_KEY
+  value: "YOUR_AZURE_API_KEY_HERE"
+- name: AZURE_API_BASE
+  value: "https://your-resource.cognitiveservices.azure.com/"
+- name: AZURE_API_VERSION
+  value: "2024-12-01-preview"
+# Or load from secret:
+# - name: AZURE_API_KEY
+#   valueFrom:
+#     secretKeyRef:
+#       name: holmes-secrets
+#       key: azure-api-key
+# - name: AZURE_API_BASE
+#   valueFrom:
+#     secretKeyRef:
+#       name: holmes-secrets
+#       key: azure-api-base
+
+modelList:
+  azure-gpt4:
+    api_key: "{{ env.AZURE_API_KEY }}"
+    model: azure/gpt-4.1
+    api_base: "{{ env.AZURE_API_BASE }}"
+    api_version: "{{ env.AZURE_API_VERSION }}"
+    temperature: 0

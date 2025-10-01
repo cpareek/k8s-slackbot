@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holmesgpt
+  namespace: holmesgpt
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: holmesgpt
+  template:
+    metadata:
+      labels:
+        app: holmesgpt
+    spec:
+      containers:
+      - name: holmes
+        image: alexinthesky/holmesgpt:v0.6
+        env:
+          - name: AZURE_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: holmes-secrets
+                key: azureApiKey
+          - name: AZURE_API_BASE
+            valueFrom:
+              secretKeyRef:
+                name: holmes-secrets
+                key: azureApiBase
+          - name: AZURE_API_VERSION
+            valueFrom:
+              secretKeyRef:
+                name: holmes-secrets
+                key: azureApiVersion
+          - name: MODEL
+            value: gpt-4o
+        ports:
+          - containerPort: 8080
+        resources:
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+      nodeSelector:
+        kubernetes.io/os: linux

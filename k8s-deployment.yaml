@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-slackbot-config
+  namespace: default
+data:
+  KUBECONFIG_PATH: "/var/run/secrets/kubernetes.io/serviceaccount"
+  K8S_NAMESPACE: "default"
+  PORT: "3000"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: k8s-slackbot-secrets
+  namespace: default
+type: Opaque
+stringData:
+  SLACK_BOT_TOKEN: "xoxb-your-bot-token-here"
+  SLACK_SIGNING_SECRET: "your-signing-secret-here"
+  SLACK_APP_TOKEN: "xapp-your-app-token-here"
+  HOLMESGPT_API_URL: "http://holmesgpt-service:8080"
+  HOLMESGPT_API_KEY: "your-holmesgpt-api-key"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-slackbot
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-slackbot-reader
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services", "events", "namespaces"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]
+  verbs: ["get"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["kustomize.toolkit.fluxcd.io"]
+  resources: ["kustomizations"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["helm.toolkit.fluxcd.io"]
+  resources: ["helmreleases"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["source.toolkit.fluxcd.io"]
+  resources: ["gitrepositories", "helmrepositories", "buckets"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8s-slackbot-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-slackbot-reader
+subjects:
+- kind: ServiceAccount
+  name: k8s-slackbot
+  namespace: default
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-slackbot
+  namespace: default
+  labels:
+    app: k8s-slackbot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-slackbot
+  template:
+    metadata:
+      labels:
+        app: k8s-slackbot
+    spec:
+      serviceAccountName: k8s-slackbot
+      containers:
+      - name: k8s-slackbot
+        image: k8s-slackbot:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "production"
+        envFrom:
+        - configMapRef:
+            name: k8s-slackbot-config
+        - secretRef:
+            name: k8s-slackbot-secrets
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: logs
+          mountPath: /app/logs
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
+      restartPolicy: Always
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-slackbot-service
+  namespace: default
+  labels:
+    app: k8s-slackbot
+spec:
+  selector:
+    app: k8s-slackbot
+  ports:
+  - port: 80
+    targetPort: 3000
+    protocol: TCP
+  type: ClusterIP
