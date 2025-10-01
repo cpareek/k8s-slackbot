@@ -13,6 +13,10 @@ A Slack bot for Kubernetes troubleshooting with HolmesGPT and GitHub repository 
 - 📝 **Log Analysis**: Automated log collection and analysis
 - 🔗 **Context-Aware Troubleshooting**: Leverage repository configuration and history
 
+## 🚨 Important: Security Setup First
+
+**Before installation, please read [SECURITY.md](SECURITY.md) for important information about protecting your API keys and credentials.**
+
 ## Prerequisites
 
 - Node.js 16+ 
